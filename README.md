@@ -1,211 +1,235 @@
-# 🚀 Google Docs to MkDocs Converter
+# 🚀 Конвертер из Google Docs в MkDocs
 
-This ETL script automates the process of converting Google Docs into Markdown (with HTML elements), asynchronously downloads all related images, and uploads the final `.md` files and image folders to a remote server via SFTP.
+Этот ETL-скрипт автоматизирует процесс преобразования документов Google Docs в Markdown (с HTML-элементами), асинхронно загружает все связанные изображения и выгружает итоговые `.md`-файлы и каталоги с изображениями на удаленный сервер по SFTP.
 
-The project is designed to automate documentation updates for platforms like **MkDocs**.
+Проект предназначен для автоматизации обновления документации на таких платформах, как **MkDocs**.
 
-## 🔗 Central Management Sheet
+## 🔗 Главная управляющая таблица
 
-The entire process is centrally managed via a Google Sheet. You will need to make a copy of this template or configure your own sheet based on it.
+Весь процесс централизованно управляется через Google Sheet. Вам потребуется создать копию этого шаблона или настроить собственную таблицу на его основе.
 
-**Template Link:**
+**Ссылка на шаблон:**
 `https://docs.google.com/spreadsheets/d/1h_t9wM_3MpNVzVtmFmoGFa_8h8UXGbV6pLu9b4BIduU/edit`
 
-This sheet contains two required tabs:
+Эта таблица содержит две обязательные вкладки:
 
-1.  **`Credentials`**: Stores your SFTP credentials (host, port, username, password).
-2.  **`Links`**: Contains the list of documents to process. The script will only process rows where the `D (Publish)` column is set to `TRUE` (or `YES`, `✓`, etc.).
+1.  **`Credentials`**: Хранит ваши учетные данные SFTP (хост, порт, имя пользователя, пароль).
 
------
-
-## ✨ Key Features
-
-  * 📜 **Batch Processing:** Automatically scans the Google Sheet and processes all documents marked for publication.
-  * 🔄 **Advanced Conversion:**
-      * Converts Google Doc content into clean Markdown.
-      * Correctly converts Google Docs tables (including `rowspan` and `colspan`) into an **HTML** representation, as standard Markdown does not support complex tables.
-      * Handles lists (nested, numbered, bulleted).
-      * Recognizes `inline-code` (by its gray background) and code blocks (by style).
-  * ⚡ **Asynchronous Image Downloading:** Uses `asyncio` and `aiohttp` to download dozens of images in parallel, significantly speeding up the process.
-  * ⬆️ **SFTP Upload:** Automatically uploads the generated `.md` file and its accompanying `images/` folder to the correct directory on a remote server.
-  * 🔗 **Link Handling:** Converts internal links to headings and bookmarks into HTML anchors (`{#slug}`) compatible with MkDocs.
-  * 🐘 **Large Document Support:** Can check a document's size and process it in chunks to avoid API timeouts or limits.
+2.  **`Links`**: Содержит список документов для обработки. Скрипт будет обрабатывать только те строки, где в столбце `D (Publish)` установлено значение `TRUE` (или `YES`, `✓` и т.п.).
 
 -----
 
-## 💻 Tech Stack
+## ✨ Ключевые возможности
+
+  * 📜 **Пакетная обработка:** Автоматически сканирует Google Sheet и обрабатывает все документы, отмеченные для публикации.
+  * 🔄 **Продвинутое преобразование:**
+      * Преобразует содержимое Google Doc в чистый Markdown.
+      * Корректно преобразует таблицы Google Docs (включая `rowspan` и `colspan`) в **HTML**-представление, поскольку стандартный Markdown не поддерживает сложные таблицы.
+      * Обрабатывает списки (вложенные, нумерованные, маркированные).
+      * Распознает `inline-code` (встроенный код) (по серому фону) и блоки кода (по стилю).
+  * ⚡ **Асинхронная загрузка изображений:** Использует `asyncio` и `aiohttp` для параллельной загрузки десятков изображений, что значительно ускоряет процесс.
+  * ⬆️ **Выгрузка по SFTP:** Автоматически выгружает сгенерированный `.md`-файл и сопутствующий каталог `images/` в нужную директорию на удаленном сервере.
+  * 🔗 **Обработка ссылок:** Преобразует внутренние ссылки на заголовки и закладки в HTML-якоря (`{#slug}`), совместимые с MkDocs.
+  * 🐘 **Поддержка больших документов:** Умеет проверять размер документа и обрабатывать его по частям (чанками), чтобы избежать тайм-аутов или лимитов API.
+
+-----
+
+## 💻 Стек технологий
 
   * **Python 3.8+**
   * **Google API:**
-      * `google-api-python-client` (for Google Docs & Google Sheets API)
-      * `google-auth-oauthlib` (for OAuth2 authentication)
-  * **Asynchronous Requests:**
+      * `google-api-python-client` (для Google Docs & Google Sheets API)
+      * `google-auth-oauthlib` (для OAuth2-аутентификации)
+  * **Асинхронные запросы:**
       * `asyncio`
-      * `aiohttp` (for fast image downloading)
+      * `aiohttp` (для быстрой загрузки изображений)
   * **SFTP:**
-      * `paramiko` (for connecting and uploading files to the server)
+      * `paramiko` (для подключения и загрузки файлов на сервер)
 
 -----
 
-## 🧭 How It Works (Overview)
+## 🧭 Как это работает (Обзор)
 
-1.  The script is launched via `run.py`.
-2.  Configuration is loaded from `config.json` (Sheet ID, paths, timeouts).
-3.  Authentication with the Google API occurs via `credentials.json` and `token.json` (OAuth2).
-4.  The script accesses the Google Sheet (ID from the config):
-      * Reads SFTP credentials from the `Credentials` tab.
-      * Reads the list of documents to process from the `Links` tab.
-5.  For each document in the list:
-      * The `converters.main_converter` module is executed.
-      * The document is parsed, and all image information is collected.
-      * Images are asynchronously downloaded to a temporary folder.
-      * Text, lists, and tables are converted to Markdown/HTML.
-      * Post-processing is applied (cleanup, anchor generation).
-      * The final `.md` file is saved to the temporary folder.
-6.  The `sftp.py` module connects to the server and uploads the `.md` file and the `images/` folder to the directory specified in the sheet.
-7.  The temporary folder is deleted.
+1.  Скрипт запускается через `run.py`.
+
+2.  Конфигурация загружается из `config.json` (ID таблицы, пути, тайм-ауты).
+
+3.  Происходит аутентификация в Google API через `credentials.json` и `token.json` (OAuth2).
+
+4.  Скрипт обращается к Google Sheet (ID из конфига):
+
+      * Считывает учетные данные SFTP из вкладки `Credentials`.
+      * Считывает список документов для обработки из вкладки `Links`.
+
+5.  Для каждого документа из списка:
+
+      * Выполняется модуль `converters.main_converter`.
+      * Документ парсится, и собирается вся информация об изображениях.
+      * Изображения асинхронно загружаются во временный каталог.
+      * Текст, списки и таблицы преобразуются в Markdown/HTML.
+      * Применяется пост-обработка (очистка, генерация якорей).
+      * Итоговый `.md`-файл сохраняется во временный каталог.
+
+6.  Модуль `sftp.py` подключается к серверу и выгружает `.md`-файл и каталог `images/` в директорию, указанную в таблице.
+
+7.  Временный каталог удаляется.
 
 -----
 
-## 📂 Project Structure
+## 📂 Структура проекта
 
-The project has a modular structure for easy maintenance and testing.
+Проект имеет модульную структуру для удобства поддержки и тестирования.
 
 ```bash
 google-docs-to-mkdocs-converter/
 │
-├── gdoc_converter/         # The main package source code
-│   ├── __init__.py
-│   ├── __main__.py         # Allows running as a package: `python -m gdoc_converter`
-│   ├── core.py             # The main orchestrator, contains the main() function
-│   ├── config.py           # Class for loading and validating config.json
-│   ├── exceptions.py       # Custom exceptions (DocumentSizeError, etc.)
-│   ├── google_services.py  # All functions for interacting with Google APIs
-│   ├── sftp.py             # Functions and class for SFTP operations
-│   ├── utils.py            # Helper utilities (run_async, normalize_filename)
-│   │
-│   └── converters/         # 🧠 The Core: parsing and conversion logic
-│       ├── __init__.py
-│       ├── main_converter.py # Main converter module (chunking, assembly)
-│       ├── images.py         # Async image downloading
-│       ├── lists.py          # Processing for bulleted and numbered lists
-│       ├── tables.py         # Conversion of tables to HTML
-│       ├── text.py           # Processing text, links, and inline code
-│       └── post_processor.py # Final cleanup and formatting for Markdown
+├── gdoc_converter/         # Основной исходный код пакета
+│   ├── __init__.py
+│   ├── __main__.py         # Позволяет запускать как пакет: `python -m gdoc_converter`
+│   ├── core.py             # Главный оркестратор, содержит функцию main()
+│   ├── config.py           # Класс для загрузки и валидации config.json
+│   ├── exceptions.py       # Пользовательские исключения (DocumentSizeError и т.д.)
+│   ├── google_services.py  # Все функции для взаимодействия с Google API
+│   ├── sftp.py             # Функции и класс для операций SFTP
+│   ├── utils.py            # Вспомогательные утилиты (run_async, normalize_filename)
+│   │
+│   └── converters/         # 🧠 Ядро: логика парсинга и преобразования
+│       ├── __init__.py
+│       ├── main_converter.py # Главный модуль конвертера (обработка частями, сборка)
+│       ├── images.py         # Асинхронная загрузка изображений
+│       ├── lists.py          # Обработка маркированных и нумерованных списков
+│       ├── tables.py         # Преобразование таблиц в HTML
+│       ├── text.py           # Обработка текста, ссылок и inline-кода
+│       └── post_processor.py # Финальная очистка и форматирование для Markdown
 │
-├── run.py                  # 🚀 The main file to run the script
-├── config.json             # ⚙️ Your configuration file (must be created)
-├── requirements.txt        # 📦 Python dependency list
-├── .gitignore              # 🙈 File to ignore secrets
+├── run.py                  # 🚀 Главный файл для запуска скрипта
+├── config.json             # ⚙️ Ваш файл конфигурации (необходимо создать)
+├── requirements.txt        # 📦 Список зависимостей Python
+├── .gitignore              # 🙈 Файл для игнорирования секретов
 │
-├── credentials.json        # (Secret, generated by Google, not in Git)
-└── token.json              # (Secret, generated on first run, not in Git)
+├── credentials.json        # (Секрет, генерируется Google, не в Git)
+└── token.json              # (Секрет, генерируется при первом запуске, не в Git)
 ```
 
 -----
 
-## 🛠️ Setup and Usage Guide
+## 🛠️ Руководство по установке и использованию
 
-### Step 1: Clone and Install Dependencies
+### Шаг 1: Клонирование и установка зависимостей
 
-1.  Clone the repository:
-    ```bash
-    git clone https://github.com/your-username/google-docs-to-mkdocs-converter.git
-    cd google-docs-to-mkdocs-converter
-    ```
-2.  Install all required dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
+1.  Склонируйте репозиторий:
+```bash
+     git clone https://github.com/your-username/google-docs-to-mkdocs-converter.git
+     cd google-docs-to-mkdocs-converter
+```
 
-### Step 2: Configure Google API
+3.  Установите все необходимые зависимости:
+```bash
+     pip install -r requirements.txt
+```
 
-1.  Go to the [Google Cloud Console](https://console.cloud.google.com/).
-2.  Create a new project (or select an existing one).
-3.  Enable the **Google Docs API** and **Google Sheets API** for your project.
-4.  Go to "Credentials".
-5.  Create an "OAuth client ID".
-6.  Select "Desktop app" as the application type.
-7.  Download the JSON file with your credentials.
-8.  Rename this file to `credentials.json` and **place it in the project root**.
+### Шаг 2: Настройка Google API
 
-### Step 3: Configure the Google Sheet
+1.  Перейдите в [Google Cloud Console](https://console.cloud.google.com/).
 
-1.  **Make a copy** of [this template](https://docs.google.com/spreadsheets/d/1h_t9wM_3MpNVzVtmFmoGFa_8h8UXGbV6pLu9b4BIduU/edit).
-2.  **Fill out the `Credentials` tab**:
-      * `B1`: SFTP User
-      * `B2`: SFTP Password
-      * `B3`: SFTP Host (e.g., `sftp.example.com`)
-      * `B4`: SFTP Port (usually `22`)
-3.  **Fill out the `Links` tab**:
-      * `Column A (Doc URL)`: The URL of your Google Doc.
-      * `Column B (Remote Dir)`: The path on the SFTP server (e.g., `/var/www/mkdocs/docs/guides`).
-      * `Column C (Custom Filename)`: (Optional) The desired filename (e.g., `my-guide.md`). If left empty, a name will be generated from the document's title.
-      * `Column D (Publish)`: Set to `TRUE`, `YES`, or `✓` for the script to process this row.
+2.  Создайте новый проект (или выберите существующий).
 
-### Step 4: Create `config.json`
+3.  Включите **Google Docs API** и **Google Sheets API** для вашего проекта.
 
-Create a `config.json` file in the project root. It must contain your Google Sheet ID and other settings.
+4.  Перейдите в "Учетные данные" (Credentials).
 
-**Example `config.json`:**
+5.  Создайте "OAuth client ID" (Клиентский идентификатор OAuth).
+
+6.  Выберите "Desktop app" (Компьютерное приложение) в качестве типа приложения.
+
+7.  Загрузите JSON-файл с вашими учетными данными.
+
+8.  Переименуйте этот файл в `credentials.json` и **поместите его в корень проекта**.
+
+### Шаг 3: Настройка Google Sheet
+
+1.  **Сделайте копию** [этого шаблона](https://docs.google.com/spreadsheets/d/1h_t9wM_3MpNVzVtmFmoGFa_8h8UXGbV6pLu9b4BIduU/edit).
+
+2.  **Заполните вкладку `Credentials`**:
+
+      * `B1`: Пользователь SFTP
+      * `B2`: Пароль SFTP
+      * `B3`: Хост SFTP (например, `sftp.example.com`)
+      * `B4`: Порт SFTP (обычно `22`)
+
+3.  **Заполните вкладку `Links`**:
+
+      * `Column A (Doc URL)`: URL вашего Google Doc.
+      * `Column B (Remote Dir)`: Путь на SFTP-сервере (например, `/var/www/mkdocs/docs/guides`).
+      * `Column C (Custom Filename)`: (Необязательно) Желаемое имя файла (например, `my-guide.md`). Если оставить пустым, имя будет сгенерировано из заголовка документа.
+      * `Column D (Publish)`: Установите `TRUE`, `YES` или `✓`, чтобы скрипт обработал эту строку.
+
+### Шаг 4: Создание `config.json`
+
+Создайте файл `config.json` в корне проекта. Он должен содержать ID вашей Google Sheet и другие настройки.
+
+**Пример `config.json`:**
 
 ```json
 {
-  "google_api": {
-    "sheet_id": "1I2fJDAXP2ZyOLJA4iVxX7BbLNBEO_5j7AmYtcuxjtlw",
-    "scopes": [
-      "https://www.googleapis.com/auth/documents.readonly",
-      "https://www.googleapis.com/auth/drive.readonly",
-      "https://www.googleapis.com/auth/spreadsheets.readonly"
-    ],
-    "token_file": "token.json",
-    "credentials_file": "credentials.json",
-    "sheet_ranges": {
-      "credentials": "Credentials!B1:B4",
-      "links": "Links!A:D"
-    }
-  },
-  "conversion": {
-    "max_document_size_chars": 150000,
-    "chunk_size_chars": 50000,
-    "code_fonts": [ "consolas", "courier", "monaco", "monospace" ],
-    "inline_code_marker_rgb_float": 217.0,
-    "inline_code_marker_tolerance": 0.25,
-    "code_block_marker_char": ""
-  },
-  "network": {
-    "request_timeout_seconds": 120,
-    "max_concurrent_image_downloads": 3
-  },
-  "logging": {
-    "level": "INFO",
-    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-  }
+  "google_api": {
+    "sheet_id": "1I2fJDAXP2ZyOLJA4iVxX7BbLNBEO_5j7AmYtcuxjtlw",
+    "scopes": [
+      "https://www.googleapis.com/auth/documents.readonly",
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/spreadsheets.readonly"
+    ],
+    "token_file": "token.json",
+    "credentials_file": "credentials.json",
+    "sheet_ranges": {
+      "credentials": "Credentials!B1:B4",
+      "links": "Links!A:D"
+    }
+  },
+  "conversion": {
+    "max_document_size_chars": 150000,
+    "chunk_size_chars": 50000,
+    "code_fonts": [ "consolas", "courier", "monaco", "monospace" ],
+    "inline_code_marker_rgb_float": 217.0,
+    "inline_code_marker_tolerance": 0.25,
+    "code_block_marker_char": ""
+  },
+  "network": {
+    "request_timeout_seconds": 120,
+    "max_concurrent_image_downloads": 3
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  }
 }
 ```
 
-**Important:** Replace `"sheet_id"` with the ID of your Google Sheet from Step 3.
+**Важно:** Замените `"sheet_id"` на ID вашей Google Sheet из Шага 3.
 
-### Step 5: First Run (Authentication)
+### Шаг 5: Первый запуск (Аутентификация)
 
-The first time you run the script, it will open a browser window for Google authentication.
+При первом запуске скрипт откроет окно браузера для аутентификации Google.
 
-1.  Run the script:
-    ```bash
-    python run.py
-    ```
-2.  A browser window will open asking for permissions.
-3.  **Choose the Google account** that has access to both the Google Doc and the Google Sheet.
-4.  Grant all requested permissions.
-5.  After successful authentication, a `token.json` file will be created in the project root. This file will be used for all future runs.
+1.  Запустите скрипт:
+```bash
+     python run.py
+```
 
-### Step 6: Normal Operation
+2.  Откроется окно браузера с запросом разрешений.
 
-Once `token.json` is created, all subsequent runs will execute automatically without opening a browser.
+3.  **Выберите аккаунт Google**, у которого есть доступ и к Google Doc, и к Google Sheet.
+
+4.  Предоставьте все запрошенные разрешения.
+
+5.  После успешной аутентификации в корне проекта будет создан файл `token.json`. Он будет использоваться для всех последующих запусков.
+
+### Шаг 6: Обычная работа
+
+После создания `token.json` все последующие запуски будут выполняться автоматически, не открывая браузер.
 
 ```bash
 python run.py
 ```
 
-
-The script will now process the documents according to your Google Sheet.
+Скрипт будет обрабатывать документы в соответствии с вашей Google Sheet.
